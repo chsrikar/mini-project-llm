@@ -60,16 +60,20 @@ Exact programmatic breakdown:
 ```text
 M1/
 ├── configs/           # m1_config.py (150M) and debug_config.py (tiny test mode)
+├── data/              # prepare_hf_data.py, tokenize_datasets.py, pack_sequences.py, sft_batch_provider.py
 ├── model/             # embeddings, rmsnorm, rope, attention, swiglu, transformer_block, transformer
 ├── tokenizer/         # independent 16K Byte-Level BPE tokenizer + special tokens
-├── training/          # optimizer, scheduler, precision, memory, checkpoint, trainer
+├── training/          # optimizer, scheduler, precision, memory, checkpoint, trainer, train_sft
 ├── inference/         # kv_cache, sampling, standalone generate (no M1.training imports)
 ├── evaluation/        # perplexity, AST/indent/bracket/repetition checks, functional runner, report
-├── tests/             # 9 unit & integration test modules
+├── tests/             # unit & integration test modules
 ├── parameter_count.py # analytical & CLI parameter calculator
-├── train.py           # training CLI with hardware detection & resume
+├── train.py           # pretraining CLI with hardware detection & resume
 ├── generate.py        # standalone CLI text/code generator
 └── evaluate.py        # evaluation CLI
+
+notebooks/
+└── M1_Colab_T4_Training.ipynb # Complete Colab T4 HF ingestion -> pretrain -> SFT -> eval notebook
 ```
 
 ---
@@ -94,6 +98,34 @@ python -m M1.tokenizer.train_tokenizer \
   --output-dir checkpoints/M1/tokenizer \
   --vocab-size 16384
 ```
+
+### Hugging Face Dataset Ingestion & SFT Workflow
+
+1. **Ingest Hugging Face Datasets** (pretraining Python code + instruction SFT pairs):
+```bash
+python -m M1.data.prepare_hf_data --task pretrain --dataset codeparrot/github-code-clean --subset Python-all --text-field code --max-samples 20000 --output-dir data/raw_pretrain
+python -m M1.data.prepare_hf_data --task sft --dataset iamtarun/python_code_instructions_18k_alpaca --max-samples 18000 --output-dir data/raw_sft
+```
+
+2. **Train 16K Tokenizer & Tokenize**:
+```bash
+python -m M1.data.tokenize_datasets --task pretrain --input data/raw_pretrain/pretrain_train.jsonl --output data/pretrain_train_tok.jsonl --tokenizer-dir checkpoints/M1/tokenizer --train-tokenizer
+python -m M1.data.tokenize_datasets --task sft --input data/raw_sft/sft_train.jsonl --output data/sft_train_tok.jsonl --tokenizer-dir checkpoints/M1/tokenizer
+```
+
+3. **Pack Sequences** (`.npy` for pretraining; `-100` prompt-masked `.pt` for SFT):
+```bash
+python -m M1.data.pack_sequences --task pretrain --input data/pretrain_train_tok.jsonl --output data/pretrain_train.npy
+python -m M1.data.pack_sequences --task sft --input data/sft_train_tok.jsonl --output data/sft_train.pt --context-length 2048
+```
+
+4. **Pretrain & Supervised Fine-Tune (SFT)**:
+```bash
+python -m M1.train --mode M1 --tokens-path data/pretrain_train.npy --tokenizer-dir checkpoints/M1/tokenizer --checkpoint-dir checkpoints/M1
+python -m M1.training.train_sft --mode M1 --sft-train-pt data/sft_train.pt --base-checkpoint checkpoints/M1/best --checkpoint-dir checkpoints/M1_SFT
+```
+
+See [notebooks/M1_Colab_T4_Training.ipynb](../notebooks/M1_Colab_T4_Training.ipynb) for the end-to-end Google Colab T4 notebook.
 
 ### Train M1 on Externally Tokenized `.npy` / `.pt` Arrays
 ```bash

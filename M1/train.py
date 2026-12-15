@@ -69,8 +69,12 @@ def main() -> None:
     parser.add_argument("--val-tokens-path", type=str, default=None, help="Optional external validation .npy/.pt.")
     parser.add_argument("--tokenizer-dir", type=str, default=None, help="Optional tokenizer directory to link with checkpoints.")
     parser.add_argument("--checkpoint-dir", type=str, default=None, help="Override checkpoint directory.")
+    parser.add_argument("--log-dir", type=str, default=None, help="Override log directory.")
     parser.add_argument("--resume", type=str, default=None, help="Checkpoint dir to resume from (or 'latest').")
     parser.add_argument("--steps", type=int, default=None)
+    parser.add_argument("--eval-interval", type=int, default=None)
+    parser.add_argument("--checkpoint-interval", type=int, default=None)
+    parser.add_argument("--log-interval", type=int, default=None)
     parser.add_argument("--micro-batch", type=int, default=None)
     parser.add_argument("--grad-accum", type=int, default=None)
     parser.add_argument("--precision", choices=["auto", "bf16", "fp16", "fp32"], default=None)
@@ -92,6 +96,14 @@ def main() -> None:
         cfg.gradient_checkpointing = False
     if args.checkpoint_dir is not None:
         cfg.checkpoint_dir = args.checkpoint_dir
+    if args.log_dir is not None:
+        cfg.log_dir = args.log_dir
+    if args.eval_interval is not None:
+        cfg.eval_interval = args.eval_interval
+    if args.checkpoint_interval is not None:
+        cfg.checkpoint_interval = args.checkpoint_interval
+    if args.log_interval is not None:
+        cfg.log_interval = args.log_interval
     cfg.validate()
 
     set_seed(cfg.seed)

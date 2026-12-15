@@ -75,6 +75,15 @@ def validate_batch(
     if int(input_ids.min().item()) < 0 or int(input_ids.max().item()) >= vocab_size:
         raise ValueError(f"input_ids values must lie in [0, {vocab_size}).")
 
+    # Labels may contain -100 (ignored prompt/pad tokens) or valid vocab IDs [0, vocab_size).
+    non_ignored = labels != -100
+    if bool(non_ignored.any()):
+        valid_lbls = labels[non_ignored]
+        if int(valid_lbls.min().item()) < 0 or int(valid_lbls.max().item()) >= vocab_size:
+            raise ValueError(f"Non-ignored labels must lie in [0, {vocab_size}).")
+    if not bool((labels[:, 1:] != -100).any()):
+        raise ValueError("Batch has zero unmasked target tokens (all shifted labels are -100).")
+
     if attention_mask is not None:
         if not isinstance(attention_mask, torch.Tensor) or attention_mask.shape != input_ids.shape:
             raise ValueError(
