@@ -1,0 +1,111 @@
+# Data configuration for MONSOON-PINN
+# Note: No datasets are bundled or downloaded automatically.
+# Configure source paths and spatial/temporal grid parameters when connecting real data.
+
+mode:
+  data_free_init: true
+  require_real_data_for_training: true
+
+region:
+  name: "Kerala, India"
+  crs: "EPSG:4326"
+  # Configurable bounding box in target CRS degrees (approximate Kerala + Western Ghats extent)
+  bounding_box:
+    lat_min: 8.0
+    lat_max: 13.0
+    lon_min: 74.5
+    lon_max: 77.75
+  # Grid spacing is configurable and must be reconciled against connected datasets.
+  # Initial shape dimensions are used only for schema/architecture validation in no-data mode.
+  grid_resolution:
+    dy_deg: null   # e.g. 0.25 for IMD/ERA5 or 0.10 for GPM; null until dataset compatibility is checked
+    dx_deg: null
+    height: 32     # Configurable H for architecture/tensor-contract validation
+    width: 24      # Configurable W for architecture/tensor-contract validation
+
+temporal:
+  frequency: "1D"          # Configurable (e.g., "1D", "6h", "1h")
+  input_steps: 7           # T: historical time steps
+  forecast_horizon: 3      # T_out: forecast time steps
+  stride: 1
+  monsoon_months: [6, 7, 8, 9]  # Southwest monsoon (JJAS)
+  splits:
+    # Chronological partitioning only; never mix future observations into training
+    train_years: [2000, 2014]
+    val_years: [2015, 2017]
+    test_years: [2018, 2022]   # Includes anomalous extreme monsoon years (e.g., 2018)
+
+sources:
+  imd_rainfall:
+    enabled: false
+    path: null
+    format: "netcdf"
+    chunks: {time: 30, lat: 32, lon: 24}
+    variable_map:
+      rainfall: "rf"
+    units: "mm/day"
+  gpm_rainfall:
+    enabled: false
+    path: null
+    format: "netcdf"
+    chunks: {time: 30, lat: 32, lon: 24}
+    variable_map:
+      precipitation: "precipitationCal"
+    units: "mm/hr"
+  era5_atmosphere:
+    enabled: false
+    path: null
+    format: "zarr"
+    chunks: {time: 30, latitude: 32, longitude: 24}
+    variable_map:
+      u: "u"
+      v: "v"
+      q: "q"
+      T: "t"
+      RH: "r"
+      P: "sp"
+      z: "z"
+      omega: "w"
+      E: "e"
+      tcwv: "tcwv"
+  terrain_dem:
+    enabled: false
+    path: null
+    format: "geotiff"
+    variable_map:
+      elevation: "elevation"
+      slope: "slope"
+      aspect: "aspect"
+
+variables:
+  atmosphere: ["u", "v", "q", "T", "RH", "P"]
+  optional_atmosphere: ["z", "omega", "E", "tcwv"]
+  terrain: ["elevation", "slope", "aspect"]
+  precipitation: ["rainfall"]
+
+preprocessing:
+  target_units:
+    rainfall: "kg m-2 s-1"  # SI equivalent of mm/s; evaluation metrics can convert to mm/day
+    u: "m s-1"
+    v: "m s-1"
+    q: "kg kg-1"
+    T: "K"
+    RH: "1"                 # Dimensionless fraction [0, 1]
+    P: "Pa"
+    elevation: "m"
+  missing_values:
+    policy: "mask_only"     # Options: mask_only, temporal_short_interp, spatial_local_interp, fail_on_missing
+    max_temporal_gap_steps: 2
+    max_missing_fraction_per_sample: 0.25
+    track_imputed_mask: true
+  normalization:
+    method: "standard"      # Fitted ONLY on training partition
+    per_channel: true
+    eps: 1.0e-6
+
+dataloader:
+  batch_size: 8
+  num_workers: 0
+  pin_memory: false
+  drop_invalid_samples: true
+  manifest_path: "data/manifests"

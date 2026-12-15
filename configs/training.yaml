@@ -1,0 +1,58 @@
+# Training configuration for MONSOON-PINN
+
+seed: 42
+deterministic: true
+device: "auto"  # Options: auto, cpu, cuda, mps
+
+training:
+  epochs: 50
+  learning_rate: 1.0e-3
+  weight_decay: 1.0e-4
+  gradient_clip_norm: 1.0
+  gradient_accumulation_steps: 1
+  use_amp: false  # Mixed precision (automatically disabled on CPU)
+  log_interval: 10
+
+optimizer:
+  name: "adamw"
+  betas: [0.9, 0.999]
+  eps: 1.0e-8
+
+scheduler:
+  name: "cosine"  # Options: cosine, plateau, step, none
+  t_max: 50
+  eta_min: 1.0e-6
+  factor: 0.5
+  patience: 5
+
+loss:
+  data_loss: "mse"  # Options: mse, mae, huber, extreme_weighted_mse, gaussian_nll, quantile
+  huber_delta: 1.0
+  adaptive_weighting:
+    method: "fixed"  # Options: fixed, uncertainty, gradnorm
+    gradnorm_alpha: 1.5
+    update_freq: 1
+  regularization_weight: 0.0
+
+early_stopping:
+  enabled: true
+  patience: 10
+  min_delta: 1.0e-5
+  monitor: "val/total_loss"
+  mode: "min"
+
+checkpoint:
+  dir: "reports/checkpoints"
+  save_best_only: true
+  filename_prefix: "monsoon_pinn"
+
+evaluation:
+  # Official IMD daily rainfall intensity categories (mm/day)
+  imd_thresholds_mm_day:
+    light: 2.5
+    moderate: 15.6
+    rather_heavy: 35.6
+    heavy: 64.5
+    very_heavy: 115.6
+    extremely_heavy: 204.5
+  extreme_evaluation_thresholds_mm_day: [15.6, 64.5, 115.6]

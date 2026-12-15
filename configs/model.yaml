@@ -1,0 +1,46 @@
+# Model configuration for MONSOON-PINN
+
+architecture:
+  model_type: "monsoon_pinn"  # Options: baseline_cnn, baseline_lstm, baseline_conv_lstm, monsoon_pinn
+  in_atmosphere_channels: 6   # u, v, q, T, RH, P
+  in_terrain_channels: 3      # elevation, slope, aspect
+  in_rainfall_channels: 1
+  include_coordinates: true
+  forecast_horizon: 3
+
+atmospheric_encoder:
+  hidden_channels: [32, 64, 64]
+  kernel_size: 3
+  norm: "group"               # Options: group, batch, none (group preferred for heterogeneous atm channels)
+  num_groups: 8
+  activation: "gelu"
+  dropout: 0.1
+  use_residual: true
+
+temporal_encoder:
+  type: "conv_lstm"           # Options: conv_lstm, cnn3d, temporal_attention
+  hidden_channels: 64
+  num_layers: 2
+  kernel_size: 3
+  dropout: 0.1
+
+terrain_encoder:
+  enabled: true
+  hidden_channels: [16, 32, 64]
+  kernel_size: 3
+  norm: "group"
+  num_groups: 4
+  activation: "gelu"
+
+feature_fusion:
+  method: "gated"             # Options: concat_conv, gated, cross_attention
+  hidden_channels: 64
+  num_heads: 4                # Used when method == cross_attention
+
+prediction_head:
+  probabilistic: false
+  distribution: "deterministic"  # Options: deterministic, gaussian, gamma, quantiles
+  quantiles: [0.1, 0.5, 0.9]
+  nonnegative_activation: "softplus"
+  softplus_beta: 1.0
+  hidden_channels: 64

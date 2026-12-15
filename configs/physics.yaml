@@ -1,0 +1,58 @@
+# Physics constraints configuration for MONSOON-PINN
+# Every physics constraint can be toggled independently and checks variable availability.
+
+constants:
+  gravity: 9.80665                 # m s-2
+  earth_radius: 6371000.0          # m
+  gas_constant_dry_air: 287.058    # J kg-1 K-1
+  gas_constant_water_vapor: 461.5  # J kg-1 K-1
+  latent_heat_vaporization: 2.501e6
+
+geometry:
+  coordinate_mode: "spherical"     # Options: spherical (lat/lon degrees), projected (meters)
+  boundary_mode: "replicate"       # Options: replicate, zero_grad_interior_only
+
+characteristic_scales:
+  # Used to nondimensionalize residuals so terms with different SI units do not dominate
+  moisture_flux_div: 1.0e-4        # kg m-2 s-1
+  continuity_div: 1.0e-5           # s-1
+  orographic_uplift: 0.1           # m s-1
+  thermodynamic_rh: 1.0            # dimensionless
+  rainfall_rate: 1.0e-4            # kg m-2 s-1 (~8.64 mm/day)
+
+modules:
+  moisture_transport:
+    enabled: true
+    weight: 0.1
+    require_evaporation: false     # If true, moisture budget refuses to run without E
+    require_column_water_vapor: false
+    allow_single_level_approximation: true  # Explicit flag documenting single-level flux approximation
+    pressure_thickness_pa: 30000.0 # Effective lower-tropospheric depth if single-level q,u,v used
+
+  continuity:
+    enabled: true
+    weight: 0.05
+    require_vertical_velocity: true  # Never manufacture omega if unavailable
+
+  orographic_lifting:
+    enabled: true
+    weight: 0.05
+    windward_threshold_ms: 0.01
+    soft_coupling_scale: 1.0e-4
+    use_upslope_moisture_flux: true
+
+  thermodynamics:
+    enabled: true
+    weight: 0.05
+    saturation_formulation: "bolton_1980"  # Options: bolton_1980, magnus_tetens
+    enforce_rh_bounds: true
+
+  precipitation_constraints:
+    enabled: true
+    weight: 0.05
+    enforce_nonnegative: true
+    spatial_smoothness_weight: 0.01
+    temporal_consistency_weight: 0.01
+    extreme_event_weighting: false
+    extreme_threshold_mm_day: 64.5  # IMD Heavy rainfall threshold
+    extreme_weight_multiplier: 2.0

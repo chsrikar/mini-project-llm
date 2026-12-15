@@ -1,0 +1,49 @@
+# Experiment matrix and tracking configuration for MONSOON-PINN
+
+tracking:
+  backend: "local"  # Options: local, mlflow (falls back to local if mlflow unavailable)
+  output_dir: "reports/experiments"
+  experiment_name: "kerala_monsoon_pinn"
+
+experiments:
+  E1_cnn_baseline:
+    description: "Purely data-driven 2D CNN baseline without terrain or physics"
+    model_type: "baseline_cnn"
+    use_terrain: false
+    physics_enabled: false
+    adaptive_weighting: "fixed"
+
+  E2_conv_lstm_baseline:
+    description: "Purely data-driven ConvLSTM baseline without terrain or physics"
+    model_type: "baseline_conv_lstm"
+    use_terrain: false
+    physics_enabled: false
+    adaptive_weighting: "fixed"
+
+  E3_conv_lstm_terrain:
+    description: "ConvLSTM with Western Ghats terrain encoder, no physics constraints"
+    model_type: "monsoon_pinn"
+    use_terrain: true
+    physics_enabled: false
+    adaptive_weighting: "fixed"
+
+  E4_conv_lstm_physics:
+    description: "ConvLSTM with physics constraints, without terrain encoder"
+    model_type: "monsoon_pinn"
+    use_terrain: false
+    physics_enabled: true
+    adaptive_weighting: "fixed"
+
+  E5_conv_lstm_terrain_physics:
+    description: "Full ConvLSTM + Western Ghats terrain encoder + physics constraints"
+    model_type: "monsoon_pinn"
+    use_terrain: true
+    physics_enabled: true
+    adaptive_weighting: "fixed"
+
+  E6_full_adaptive:
+    description: "Full MONSOON-PINN with adaptive loss balancing"
+    model_type: "monsoon_pinn"
+    use_terrain: true
+    physics_enabled: true
+    adaptive_weighting: "gradnorm"
