@@ -1,0 +1,37 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Checkpoints, logs, datasets, and large binary artifacts
+checkpoints/
+logs/
+data/
+M1/checkpoints/*
+!M1/checkpoints/.gitkeep
+M1/logs/*
+!M1/logs/.gitkeep
+*.pt
+*.pth
+*.bin
+*.npy
+*.safetensors
+*.parquet
+*.jsonl
+*.csv
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
