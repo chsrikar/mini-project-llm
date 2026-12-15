@@ -104,7 +104,8 @@ def test_perplexity_and_full_evaluation_report(tmp_path: Path) -> None:
     )
     assert report_path.exists()
     assert report.parameter_count == model.num_parameters()
-    assert report.val_loss == ppl_res.val_loss
+    assert report.val_loss is not None
+    assert math.isclose(report.val_loss, ppl_res.val_loss, rel_tol=1e-6, abs_tol=1e-6)
     assert len(report.completions) == 3
     md = report.to_markdown()
     print("\n" + md)

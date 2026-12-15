@@ -71,7 +71,10 @@ def test_checkpoint_save_best_guard_and_periodic_pruning(tmp_path: Path) -> None
     loaded_model, loaded_cfg, loaded_meta = load_model_from_checkpoint(mgr.best_dir)
     assert loaded_cfg.vocab_size == 300
     assert loaded_meta["step"] == 15
-    assert torch.equal(loaded_model.tok_embeddings.weight, model.tok_embeddings.weight)
+    assert torch.equal(
+        loaded_model.tok_embeddings.weight.detach().cpu(),
+        model.tok_embeddings.weight.detach().cpu(),
+    )
 
 
 def test_checkpoint_compatibility_validation(tmp_path: Path) -> None:

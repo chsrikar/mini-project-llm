@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -17,17 +18,49 @@ from M1.tokenizer import (
 
 
 def _collect_stdlib_python_sources(limit: int = 400) -> list[str]:
-    stdlib_dir = Path(sys.prefix) / "Lib"
+    roots = [
+        Path(os.__file__).resolve().parent,
+        Path(sys.prefix) / "Lib",
+        Path(sys.prefix) / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}",
+        Path(sys.base_prefix) / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}",
+        Path(__file__).resolve().parents[1],
+    ]
+    seen: set[Path] = set()
     texts: list[str] = []
-    for p in sorted(stdlib_dir.glob("*.py")):
-        try:
-            content = p.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+    for root in roots:
+        if not root.exists():
             continue
-        if content:
-            texts.append(content)
-            if len(texts) >= limit:
-                break
+        for p in sorted(root.rglob("*.py")):
+            try:
+                resolved = p.resolve()
+                if resolved in seen:
+                    continue
+                seen.add(resolved)
+                content = resolved.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if content.strip():
+                texts.append(content)
+                if len(texts) >= limit:
+                    return texts
+
+    # Deterministic fallback: portable Python source fixtures with rich identifier diversity.
+    if len(texts) < 50:
+        words = [
+            "alpha", "beta", "gamma", "delta", "epsilon", "theta", "lambda", "sigma",
+            "matrix", "vector", "tensor", "kernel", "parser", "buffer", "stream", "cache",
+            "worker", "future", "result", "config", "schema", "record", "module", "offset",
+        ]
+        for i in range(400 - len(texts)):
+            w1, w2, w3 = words[i % len(words)], words[(i * 7 + 3) % len(words)], words[(i * 11 + 5) % len(words)]
+            texts.append(
+                f'def calculate_{w1}_{w2}_{i}(a_{w3}: int, b: int = {i}) -> int:\n'
+                f'    """Compute {w1} {w2} transform for index {i}."""\n'
+                f'    result_{w3} = (a_{w3} + b) * {(i % 19) + 1}\n'
+                f'    if result_{w3} > {100 + i}:\n'
+                f'        return result_{w3} - {i % 13}\n'
+                f'    return result_{w3}\n'
+            )
     return texts
 
 
