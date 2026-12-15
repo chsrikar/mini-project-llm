@@ -14,9 +14,9 @@ venv/
 env/
 
 # Checkpoints, logs, datasets, and large binary artifacts
-checkpoints/
-logs/
-data/
+/checkpoints/
+/logs/
+/data/
 M1/checkpoints/*
 !M1/checkpoints/.gitkeep
 M1/logs/*
