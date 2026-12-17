@@ -19,7 +19,18 @@ htmlcov/
 venv/
 env/
 
-# Scientific datasets and experiment artifacts (preserve directory placeholders)
+# Scientific datasets, API credentials, and experiment artifacts (preserve directory placeholders)
+*.nc
+*.nc4
+*.grd
+*.grib
+*.grib2
+*.tif
+*.tiff
+*.zip
+.cdsapirc
+*.cdsapirc
+.env
 /data/raw/*
 !/data/raw/.gitkeep
 /data/processed/*

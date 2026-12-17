@@ -28,14 +28,16 @@ def test_composite_loss_weighting_and_grad_norms(weighting: str) -> None:
     t_cfg = deepcopy(cfg.training)
     t_cfg["loss"]["adaptive_weighting"]["method"] = weighting
 
+    c_atm = int(cfg.model["architecture"]["in_atmosphere_channels"])
+    t_out = int(cfg.model["architecture"]["forecast_horizon"])
     model = build_model(cfg.model, input_steps=7)
     obj = CompositeObjectiveLoss(cfg.physics, t_cfg)
 
     batch = {
-        "atmosphere": torch.randn(2, 7, 6, 8, 8),
+        "atmosphere": torch.randn(2, 7, c_atm, 8, 8),
         "terrain": torch.randn(2, 3, 8, 8),
         "rainfall_history": torch.rand(2, 7, 1, 8, 8) * 1e-4,
-        "target": torch.rand(2, 3, 1, 8, 8) * 1e-4,
+        "target": torch.rand(2, t_out, 1, 8, 8) * 1e-4,
         "coordinates": torch.rand(2, 2, 8, 8) + 8.0,
         "valid_mask": torch.ones(2, 7, 1, 8, 8),
     }

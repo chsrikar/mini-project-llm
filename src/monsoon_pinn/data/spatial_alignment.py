@@ -122,3 +122,61 @@ def align_xarray_to_grid(
         }
     )
     return clipped.interp({lat_name: target_lats, lon_name: target_lons}, method=method)
+
+
+# Approximate Kerala state boundary polygon (lon, lat) in EPSG:4326 for 0.25-deg scoring masks
+KERALA_BOUNDARY_LON_LAT: Tuple[Tuple[float, float], ...] = (
+    (74.86, 12.79),  # Kasaragod north coast
+    (75.15, 12.60),
+    (75.55, 12.25),
+    (75.95, 12.00),
+    (76.35, 11.78),  # Wayanad east
+    (76.45, 11.45),
+    (76.78, 11.15),  # Silent Valley / Palakkad north
+    (76.85, 10.75),  # Palakkad Gap
+    (77.25, 10.35),  # Munnar / Idukki east
+    (77.38, 9.85),
+    (77.32, 9.45),   # Periyar / Pathanamthitta east
+    (77.25, 8.95),
+    (77.20, 8.45),
+    (77.08, 8.28),   # Neyyattinkara / south tip
+    (76.82, 8.42),   # Thiruvananthapuram coast
+    (76.58, 8.88),   # Kollam coast
+    (76.32, 9.50),   # Alappuzha coast
+    (76.22, 9.98),   # Kochi coast
+    (76.00, 10.52),  # Thrissur coast
+    (75.85, 11.05),  # Malappuram coast
+    (75.75, 11.26),  # Kozhikode coast
+    (75.48, 11.75),  # Kannur coast
+    (75.05, 12.40),
+    (74.86, 12.79),
+)
+
+
+def build_kerala_mask(
+    lat_values: np.ndarray,
+    lon_values: np.ndarray,
+    land_mask: Optional[np.ndarray] = None,
+) -> np.ndarray:
+    """Build a boolean [H, W] Kerala evaluation mask from 1D or 2D lat/lon grids.
+
+    Uses the Kerala state boundary polygon and optionally intersects with valid IMD land cells.
+    """
+    from matplotlib.path import Path as MplPath
+
+    lat_arr = np.asarray(lat_values, dtype=np.float64)
+    lon_arr = np.asarray(lon_values, dtype=np.float64)
+    if lat_arr.ndim == 1 and lon_arr.ndim == 1:
+        lat_2d, lon_2d = np.meshgrid(lat_arr, lon_arr, indexing="ij")
+    elif lat_arr.ndim == 2 and lon_arr.ndim == 2:
+        lat_2d, lon_2d = lat_arr, lon_arr
+    else:
+        raise ValueError("lat_values and lon_values must both be 1D or both be 2D.")
+
+    pts = np.column_stack([lon_2d.ravel(), lat_2d.ravel()])
+    poly = MplPath(np.asarray(KERALA_BOUNDARY_LON_LAT, dtype=np.float64))
+    mask = poly.contains_points(pts).reshape(lat_2d.shape)
+
+    if land_mask is not None:
+        mask = mask & np.asarray(land_mask, dtype=bool)
+    return mask

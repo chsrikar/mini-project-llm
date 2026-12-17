@@ -28,11 +28,24 @@ def _is_sample_valid(sample: Mapping[str, Any], max_missing_fraction: float = 0.
         return False
     if mask.numel() == 0:
         return False
-    valid_fraction = float(mask.float().mean().item())
-    if (1.0 - valid_fraction) > max_missing_fraction:
-        return False
-    if not torch.isfinite(tgt).all():
-        return False
+
+    tmask = sample.get("target_mask")
+    if isinstance(tmask, torch.Tensor):
+        tmask_b = tmask.bool()
+        if not tmask_b.any():
+            return False
+        if not torch.isfinite(tgt[tmask_b]).all():
+            return False
+        # When target_mask explicitly defines valid land cells, measure missingness on land cells
+        # if valid_mask encodes land/time availability, or overall valid_mask if sea cells are 0.
+        if float(mask.float().mean().item()) == 0.0:
+            return False
+    else:
+        valid_fraction = float(mask.float().mean().item())
+        if (1.0 - valid_fraction) > max_missing_fraction:
+            return False
+        if not torch.isfinite(tgt).all():
+            return False
     return True
 
 
@@ -76,6 +89,21 @@ def monsoon_collate_fn(
             for s in valid_samples
         ],
     }
+
+    if all("target_mask" in s and s["target_mask"] is not None for s in valid_samples):
+        batch["target_mask"] = torch.stack([s["target_mask"] for s in valid_samples], dim=0)
+    if all("kerala_mask" in s and s["kerala_mask"] is not None for s in valid_samples):
+        batch["kerala_mask"] = torch.stack([s["kerala_mask"] for s in valid_samples], dim=0)
+    if all("physical_vars" in s and isinstance(s["physical_vars"], Mapping) for s in valid_samples):
+        common_keys = set(valid_samples[0]["physical_vars"].keys())
+        for s in valid_samples[1:]:
+            common_keys &= set(s["physical_vars"].keys())
+        if common_keys:
+            batch["physical_vars"] = {
+                k: torch.stack([s["physical_vars"][k] for s in valid_samples], dim=0)
+                for k in sorted(common_keys)
+            }
+
     TensorContract.validate_batch(batch)
     return batch
 

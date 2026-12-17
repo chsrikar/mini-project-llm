@@ -95,7 +95,15 @@ class MonsoonTrainer:
     def _move_batch(self, batch: Mapping[str, Any]) -> Dict[str, Any]:
         moved: Dict[str, Any] = {}
         for k, v in batch.items():
-            moved[k] = v.to(self.device) if isinstance(v, torch.Tensor) else v
+            if isinstance(v, torch.Tensor):
+                moved[k] = v.to(self.device)
+            elif isinstance(v, Mapping):
+                moved[k] = {
+                    sk: sv.to(self.device) if isinstance(sv, torch.Tensor) else sv
+                    for sk, sv in v.items()
+                }
+            else:
+                moved[k] = v
         return moved
 
     def train_epoch(self, train_loader: DataLoader) -> Dict[str, float]:
@@ -151,6 +159,9 @@ class MonsoonTrainer:
         self.model.eval()
         totals: Dict[str, float] = {}
         steps = 0
+        kerala_sq_err = 0.0
+        kerala_abs_err = 0.0
+        kerala_count = 0.0
         for raw_batch in val_loader:
             batch = self._move_batch(raw_batch)
             outputs = self.model(batch)
@@ -168,8 +179,28 @@ class MonsoonTrainer:
                 for dk, dv in obj_out["physics_bundle"].diagnostics.items():
                     key = f"diag/{dk}"
                     totals[key] = totals.get(key, 0.0) + float(dv)
+
+            # Score Kerala-only metrics when kerala_mask is provided
+            kmask = batch.get("kerala_mask")
+            if kmask is not None:
+                pred = outputs["prediction"]
+                tgt = batch["target"]
+                m = kmask.to(dtype=pred.dtype)
+                if m.ndim == 4:
+                    m = m.unsqueeze(1)
+                if batch.get("target_mask") is not None:
+                    m = m * batch["target_mask"].to(dtype=pred.dtype)
+                err = (pred - tgt) * 86400.0  # mm/day for interpretable logging
+                kerala_sq_err += float(((err ** 2) * m).sum().item())
+                kerala_abs_err += float((err.abs() * m).sum().item())
+                kerala_count += float(m.sum().item())
+
             steps += 1
-        return {k: v / max(steps, 1) for k, v in totals.items()}
+        metrics = {k: v / max(steps, 1) for k, v in totals.items()}
+        if kerala_count > 0.0:
+            metrics["kerala_rmse_mm_day"] = (kerala_sq_err / kerala_count) ** 0.5
+            metrics["kerala_mae_mm_day"] = kerala_abs_err / kerala_count
+        return metrics
 
     def fit(
         self,

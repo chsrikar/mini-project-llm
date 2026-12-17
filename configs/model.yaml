@@ -2,11 +2,11 @@
 
 architecture:
   model_type: "monsoon_pinn"  # Options: baseline_cnn, baseline_lstm, baseline_conv_lstm, monsoon_pinn
-  in_atmosphere_channels: 6   # u, v, q, T, RH, P
+  in_atmosphere_channels: 21  # u,v,q,T,RH at 850/700/500 + sp, tcwv, viwve, viwvn, E_past, div_f_past
   in_terrain_channels: 3      # elevation, slope, aspect
   in_rainfall_channels: 1
   include_coordinates: true
-  forecast_horizon: 3
+  forecast_horizon: 1         # Target is IMD rainfall on D+1
 
 atmospheric_encoder:
   hidden_channels: [32, 64, 64]

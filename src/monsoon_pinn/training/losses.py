@@ -173,7 +173,8 @@ class CompositeObjectiveLoss(nn.Module):
     ) -> Dict[str, Any]:
         pred = model_outputs["prediction"]
         target = batch["target"]
-        mask = batch.get("valid_mask")
+        mask = batch.get("target_mask") if batch.get("target_mask") is not None else batch.get("valid_mask")
+        pvars = physical_vars if physical_vars is not None else batch.get("physical_vars")
 
         data_loss_fn = self.registry.get(self.data_loss_name)
         # Scale data loss by characteristic rainfall scale if predictions are in SI kg m-2 s-1
@@ -190,7 +191,7 @@ class CompositeObjectiveLoss(nn.Module):
         physics_bundle: Optional[PhysicsEvaluationBundle] = None
 
         if physics_enabled:
-            physics_bundle = self.physics_evaluator(pred, batch, physical_vars=physical_vars)
+            physics_bundle = self.physics_evaluator(pred, batch, physical_vars=pvars)
             losses.update(physics_bundle.losses)
             availability.update(physics_bundle.available_modules)
         else:

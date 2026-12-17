@@ -25,15 +25,15 @@ from monsoon_pinn.training.trainer import MissingObservationsError, MonsoonTrain
 from monsoon_pinn.utils.config import load_config_bundle
 
 
-def _make_explicit_fixture_dataset(cfg: dict, n_samples: int = 4) -> MonsoonCompositeDataset:
+def _make_explicit_fixture_dataset(cfg: dict, c_atm: int = 21, t_out: int = 1, n_samples: int = 4) -> MonsoonCompositeDataset:
     samples = []
     for _ in range(n_samples):
         samples.append(
             {
-                "atmosphere": torch.randn(7, 6, 8, 8),
+                "atmosphere": torch.randn(7, c_atm, 8, 8),
                 "terrain": torch.randn(3, 8, 8),
                 "rainfall_history": torch.rand(7, 1, 8, 8) * 1e-4,
-                "target": torch.rand(3, 1, 8, 8) * 1e-4,
+                "target": torch.rand(t_out, 1, 8, 8) * 1e-4,
                 "coordinates": torch.rand(2, 8, 8) + 8.0,
                 "valid_mask": torch.ones(7, 1, 8, 8),
                 "time": {"note": "explicit_unit_test_fixture"},
@@ -49,7 +49,9 @@ def test_trainer_refuses_training_without_real_observations(tmp_path: Path) -> N
     t_cfg["device"] = "cpu"
     t_cfg["checkpoint"]["dir"] = str(tmp_path / "ckpts")
 
-    ds = _make_explicit_fixture_dataset(cfg.data, n_samples=2)
+    c_atm = int(cfg.model["architecture"]["in_atmosphere_channels"])
+    t_out = int(cfg.model["architecture"]["forecast_horizon"])
+    ds = _make_explicit_fixture_dataset(cfg.data, c_atm=c_atm, t_out=t_out, n_samples=2)
     loader = build_dataloader(ds, batch_size=2)
     model = build_model(cfg.model, input_steps=7)
     trainer = MonsoonTrainer(model, cfg.data, cfg.physics, t_cfg, allow_synthetic_fixture_for_test=False)
@@ -64,7 +66,9 @@ def test_trainer_epoch_and_checkpoint_with_test_fixture_flag(tmp_path: Path) -> 
     t_cfg["device"] = "cpu"
     t_cfg["checkpoint"]["dir"] = str(tmp_path / "ckpts")
 
-    ds = _make_explicit_fixture_dataset(cfg.data, n_samples=4)
+    c_atm = int(cfg.model["architecture"]["in_atmosphere_channels"])
+    t_out = int(cfg.model["architecture"]["forecast_horizon"])
+    ds = _make_explicit_fixture_dataset(cfg.data, c_atm=c_atm, t_out=t_out, n_samples=4)
     loader = build_dataloader(ds, batch_size=2)
     model = build_model(cfg.model, input_steps=7)
     trainer = MonsoonTrainer(model, cfg.data, cfg.physics, t_cfg, allow_synthetic_fixture_for_test=True)

@@ -62,6 +62,31 @@ def standardize_variable_units(
     return np.asarray(converted, dtype=np.float32), meta
 
 
+def derive_relative_humidity_from_q_t_p(
+    specific_humidity_kg_kg: np.ndarray,
+    temperature_k: np.ndarray,
+    pressure_pa: np.ndarray,
+    clip_range: Tuple[float, float] = (0.0, 1.05),
+) -> np.ndarray:
+    """Derive dimensionless relative humidity RH in [0, 1] from q (kg/kg), T (K), and P (Pa).
+
+    Uses Bolton (1980) saturation vapor pressure over liquid water:
+        e_s(T) = 611.2 * exp(17.67 * (T - 273.15) / (T - 29.65))  [Pa]
+        q_s(T, P) = eps * e_s / (P - (1 - eps) * e_s),  eps = 287.058 / 461.5
+    """
+    q = np.asarray(specific_humidity_kg_kg, dtype=np.float64)
+    t = np.asarray(temperature_k, dtype=np.float64)
+    p = np.asarray(pressure_pa, dtype=np.float64)
+
+    eps = 287.058 / 461.5
+    denom_t = np.maximum(t - 29.65, 10.0)
+    es = 611.2 * np.exp(17.67 * (t - 273.15) / denom_t)
+    denom_p = np.maximum(p - (1.0 - eps) * es, 100.0)
+    qs = eps * es / denom_p
+    rh = q / np.maximum(qs, 1e-8)
+    return np.clip(rh, clip_range[0], clip_range[1]).astype(np.float32)
+
+
 def compute_terrain_slope_aspect(
     elevation_m: np.ndarray,
     lat_grid_deg: np.ndarray,

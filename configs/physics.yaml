@@ -24,26 +24,27 @@ modules:
   moisture_transport:
     enabled: true
     weight: 0.1
+    use_precomputed_divergence: true
     require_evaporation: false     # If true, moisture budget refuses to run without E
     require_column_water_vapor: false
     allow_single_level_approximation: true  # Explicit flag documenting single-level flux approximation
     pressure_thickness_pa: 30000.0 # Effective lower-tropospheric depth if single-level q,u,v used
 
   continuity:
-    enabled: true
-    weight: 0.05
+    enabled: false
+    weight: 0.0
     require_vertical_velocity: true  # Never manufacture omega if unavailable
 
   orographic_lifting:
     enabled: true
-    weight: 0.05
+    weight: 0.0                    # Kept as logged diagnostic with zero weight
     windward_threshold_ms: 0.01
     soft_coupling_scale: 1.0e-4
     use_upslope_moisture_flux: true
 
   thermodynamics:
-    enabled: true
-    weight: 0.05
+    enabled: false
+    weight: 0.0
     saturation_formulation: "bolton_1980"  # Options: bolton_1980, magnus_tetens
     enforce_rh_bounds: true
 

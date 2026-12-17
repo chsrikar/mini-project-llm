@@ -37,7 +37,10 @@ class PhysicsLossEvaluator(nn.Module):
         super().__init__()
         self.physics_config = dict(physics_config)
         self.modules_cfg = physics_config.get("modules", {})
-        self.atm_map = dict(atmosphere_channel_map or {"u": 0, "v": 1, "q": 2, "T": 3, "RH": 4, "P": 5})
+        self.custom_atm_map = dict(atmosphere_channel_map) if atmosphere_channel_map is not None else None
+        self.atm_map_6 = {"u": 0, "v": 1, "q": 2, "T": 3, "RH": 4, "P": 5}
+        # 21-channel layout: u(850,700,500), v(850,700,500), q(850,700,500), T(850,700,500), RH(850,700,500), sp, tcwv, viwve, viwvn, E_past, div_f_past
+        self.atm_map_21 = {"u": 0, "v": 3, "q": 6, "T": 9, "RH": 12, "P": 15}
         self.ter_map = dict(terrain_channel_map or {"elevation": 0, "slope": 1, "aspect": 2})
 
         self.moisture_mod = MoistureTransportPhysics(physics_config)
@@ -57,11 +60,17 @@ class PhysicsLossEvaluator(nn.Module):
     ) -> Optional[torch.Tensor]:
         if physical_vars and var_name in physical_vars:
             return physical_vars[var_name]
-        if atmosphere is not None and var_name in self.atm_map:
-            idx = self.atm_map[var_name]
-            if idx < atmosphere.shape[2]:
-                # Take latest time step [B, 1, H, W]
-                return atmosphere[:, -1:, idx, :, :]
+        if atmosphere is not None:
+            atm_map = (
+                self.custom_atm_map
+                if self.custom_atm_map is not None
+                else (self.atm_map_21 if atmosphere.shape[2] == 21 else self.atm_map_6)
+            )
+            if var_name in atm_map:
+                idx = atm_map[var_name]
+                if idx < atmosphere.shape[2]:
+                    # Take latest time step [B, 1, H, W]
+                    return atmosphere[:, -1:, idx, :, :]
         return None
 
     def _extract_terrain_var(
@@ -92,8 +101,8 @@ class PhysicsLossEvaluator(nn.Module):
         coordinates = batch["coordinates"]
         atmosphere = batch.get("atmosphere")
         terrain = batch.get("terrain")
-        valid_mask = batch.get("valid_mask")
-        pvars = physical_vars or {}
+        loss_mask = batch.get("target_mask") if batch.get("target_mask") is not None else batch.get("valid_mask")
+        pvars = physical_vars if physical_vars is not None else (batch.get("physical_vars") or {})
 
         u = self._extract_atm_var(atmosphere, "u", pvars)
         v = self._extract_atm_var(atmosphere, "v", pvars)
@@ -105,6 +114,8 @@ class PhysicsLossEvaluator(nn.Module):
         p_levels = pvars.get("pressure_levels_pa")
         evaporation = pvars.get("E")
         tcwv = pvars.get("tcwv")
+        div_f = pvars.get("moisture_flux_divergence", pvars.get("div_f"))
+        dw_dt = pvars.get("dw_dt")
         elevation = self._extract_terrain_var(terrain, "elevation", pvars)
 
         outputs: Dict[str, PhysicsTermOutput] = {}
@@ -120,8 +131,10 @@ class PhysicsLossEvaluator(nn.Module):
                 q=q,
                 evaporation=evaporation,
                 tcwv=tcwv,
+                moisture_flux_divergence=div_f,
+                dw_dt=dw_dt,
                 pressure_levels_pa=p_levels,
-                valid_mask=valid_mask,
+                valid_mask=loss_mask,
             )
         else:
             outputs["moisture"] = PhysicsTermOutput(loss=zero, residual=None, available=False, reason="Disabled in config.")
@@ -134,7 +147,7 @@ class PhysicsLossEvaluator(nn.Module):
                 v=pvars.get("v_levels", v),
                 omega=omega,
                 pressure_levels_pa=p_levels,
-                valid_mask=valid_mask,
+                valid_mask=loss_mask,
             )
         else:
             outputs["continuity"] = PhysicsTermOutput(loss=zero, residual=None, available=False, reason="Disabled in config.")
@@ -148,7 +161,7 @@ class PhysicsLossEvaluator(nn.Module):
                 v=v,
                 coordinates=coordinates,
                 q=q,
-                valid_mask=valid_mask,
+                valid_mask=loss_mask,
             )
         else:
             outputs["orographic"] = PhysicsTermOutput(loss=zero, residual=None, available=False, reason="Disabled in config.")
@@ -161,7 +174,7 @@ class PhysicsLossEvaluator(nn.Module):
                 pressure_pa=p_pa,
                 q=q,
                 rh=rh,
-                valid_mask=valid_mask,
+                valid_mask=loss_mask,
             )
         else:
             outputs["thermodynamic"] = PhysicsTermOutput(loss=zero, residual=None, available=False, reason="Disabled in config.")
@@ -171,7 +184,7 @@ class PhysicsLossEvaluator(nn.Module):
             outputs["precipitation"] = self.precip_mod(
                 prediction=prediction,
                 coordinates=coordinates,
-                valid_mask=valid_mask,
+                valid_mask=loss_mask,
             )
         else:
             outputs["precipitation"] = PhysicsTermOutput(loss=zero, residual=None, available=False, reason="Disabled in config.")

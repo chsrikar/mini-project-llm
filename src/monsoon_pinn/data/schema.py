@@ -128,6 +128,34 @@ ATMOSPHERE_VARIABLES: Dict[str, VariableSpec] = {
         required=False,
         valid_range=(0.0, 120.0),
     ),
+    "viwve": VariableSpec(
+        name="viwve",
+        category="atmosphere",
+        canonical_unit="kg m-1 s-1",
+        description="Vertical integral of eastward water vapour flux.",
+        required=False,
+    ),
+    "viwvn": VariableSpec(
+        name="viwvn",
+        category="atmosphere",
+        canonical_unit="kg m-1 s-1",
+        description="Vertical integral of northward water vapour flux.",
+        required=False,
+    ),
+    "div_f": VariableSpec(
+        name="div_f",
+        category="atmosphere",
+        canonical_unit="kg m-2 s-1",
+        description="Vertical integral of divergence of moisture flux.",
+        required=False,
+    ),
+    "dw_dt": VariableSpec(
+        name="dw_dt",
+        category="atmosphere",
+        canonical_unit="kg m-2 s-1",
+        description="Time tendency of total column water vapour dW/dt.",
+        required=False,
+    ),
 }
 
 # Category C: Terrain variables
@@ -273,6 +301,11 @@ class TensorContract:
         "valid_mask",
         "metadata",
     )
+    optional_keys: Tuple[str, ...] = (
+        "target_mask",
+        "kerala_mask",
+        "physical_vars",
+    )
 
     @staticmethod
     def validate_batch(
@@ -321,6 +354,36 @@ class TensorContract:
             raise ValueError(f"coordinates shape {tuple(coords.shape)} expected {(b, 2, h, w)}.")
         if mask.shape != (b, t, 1, h, w):
             raise ValueError(f"valid_mask shape {tuple(mask.shape)} expected {(b, t, 1, h, w)}.")
+
+        if "target_mask" in batch and batch["target_mask"] is not None:
+            tmask = batch["target_mask"]
+            if not isinstance(tmask, torch.Tensor) or tmask.shape != tgt.shape:
+                raise ValueError(
+                    f"Optional 'target_mask' must match target shape {tuple(tgt.shape)}, "
+                    f"got {type(tmask).__name__} {getattr(tmask, 'shape', None)}."
+                )
+
+        if "kerala_mask" in batch and batch["kerala_mask"] is not None:
+            kmask = batch["kerala_mask"]
+            if not isinstance(kmask, torch.Tensor) or kmask.shape not in (tgt.shape, (b, 1, h, w)):
+                raise ValueError(
+                    f"Optional 'kerala_mask' must have shape {tuple(tgt.shape)} or {(b, 1, h, w)}, "
+                    f"got {type(kmask).__name__} {getattr(kmask, 'shape', None)}."
+                )
+
+        if "physical_vars" in batch and batch["physical_vars"] is not None:
+            pvars = batch["physical_vars"]
+            if not isinstance(pvars, Mapping):
+                raise TypeError(f"Optional 'physical_vars' must be a mapping, got {type(pvars).__name__}.")
+            for pv_name, pv_val in pvars.items():
+                if not isinstance(pv_val, torch.Tensor):
+                    raise TypeError(
+                        f"physical_vars['{pv_name}'] must be torch.Tensor, got {type(pv_val).__name__}."
+                    )
+                if pv_val.shape[0] != b or pv_val.shape[-2:] != (h, w):
+                    raise ValueError(
+                        f"physical_vars['{pv_name}'] shape {tuple(pv_val.shape)} incompatible with batch={b}, spatial={(h, w)}."
+                    )
 
         if t_in is not None and t != t_in:
             raise ValueError(f"Expected input time steps T={t_in}, got {t}.")
